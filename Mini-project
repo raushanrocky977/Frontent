@@ -1,0 +1,525 @@
+A). Client (Frontent)
+App.js
+import React, { useState, useEffect } from 'react';
+import { Routes, Route, Link, useNavigate, useLocation } from 'react-router-dom';
+import 'bootstrap/dist/css/bootstrap.min.css';
+
+// Components
+import Register from './Register';
+import Login from './Login';
+import Dashboard from './Dashboard';
+import MyProfile from './MyProfile';
+// 🔥 Naya component import karein (Ise niche step 2 mein banayenge)
+import ForgotPassword from './ForgotPassword'; 
+
+function App() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    const loggedInUser = localStorage.getItem("user");
+    if (loggedInUser) {
+      try {
+        setUser(JSON.parse(loggedInUser));
+      } catch (error) {
+        console.error("Error parsing user data:", error);
+        localStorage.removeItem("user");
+      }
+    } else {
+      setUser(null);
+    }
+  }, [location]);
+
+  const handleLogout = () => {
+    localStorage.removeItem("user");
+    setUser(null);
+    navigate('/login');
+  };
+
+  return (
+    <div style={{ minHeight: '100vh', width: '100%' }}>
+      
+      {/* --- NAVBAR START --- */}
+      <nav className="navbar navbar-expand-lg navbar-dark bg-danger shadow-sm py-2 px-3 sticky-top">
+        <div className="container-fluid">
+          
+          <Link className="navbar-brand fw-bold fs-4" to={user ? "/dashboard" : "/"}>
+            Vivah Network
+          </Link>
+
+          {user && (
+            <div className="d-flex flex-grow-1 justify-content-center order-lg-0 order-1">
+              <ul className="navbar-nav flex-row gap-3">
+                <li className="nav-item">
+                  <Link className="nav-link text-white fw-semibold" to="/my-profile">Profile</Link>
+                </li>
+                <li className="nav-item">
+                  <Link className="nav-link text-white fw-semibold" to="/dashboard">Search</Link>
+                </li>
+                <li className="nav-item">
+                  <Link className="nav-link text-warning fw-bold border border-warning px-2 rounded" to="/upgrade">UPGRADE</Link>
+                </li>
+              </ul>
+            </div>
+          )}
+
+          <div className="ms-auto d-flex align-items-center order-0">
+            {!user ? (
+              <div className="d-flex gap-2">
+                <Link className="btn btn-light text-danger btn-sm fw-bold rounded-pill px-3" to="/login">Login</Link>
+                <Link className="btn btn-outline-light btn-sm fw-bold rounded-pill px-3" to="/register">Register</Link>
+              </div>
+            ) : (
+              <div className="d-flex align-items-center gap-3">
+                <div className="text-white d-none d-lg-block text-end">
+                  <span className="fw-bold">{user.fullName}</span>
+                </div>
+                <button className="btn btn-sm btn-outline-light rounded-pill px-3" onClick={handleLogout}>
+                  Logout
+                </button>
+              </div>
+            )}
+          </div>
+
+        </div>
+      </nav>
+
+      {/* --- MAIN CONTENT AREA --- */}
+      <main>
+        <Routes>
+          <Route path="/" element={<Register />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/login" element={<Login />} />
+          
+          {/* 🔥 FIX: Naya Forgot Password Route add kiya gaya hai */}
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/my-profile" element={<MyProfile />} />
+          <Route path="*" element={<Login />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
+  export default App;
+App.css
+
+.App {
+  text-align: center;
+}
+
+.App-logo {
+  height: 40vmin;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .App-logo {
+    animation: App-logo-spin infinite 20s linear;
+  }
+}
+
+.App-header {
+  background-color: #282c34;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(10px + 2vmin);
+  color: white;
+}
+
+.App-link {
+  color: #61dafb;
+}
+
+@keyframes App-logo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+Index.js
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import { BrowserRouter } from 'react-router-dom';
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(
+  <BrowserRouter>
+    <App />
+  </BrowserRouter>
+);
+Index.css
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+}
+
+Register.js
+import React, { useState } from 'react';
+import axios from 'axios';
+import { useNavigate, Link } from 'react-router-dom';
+import { indiaData } from './indiaData'; 
+import './Register.css'; 
+
+function Register() {
+  const [formData, setFormData] = useState({
+    fullName: '', email: '', mobile: '', password: '', state: '', district: '', gender: '',
+  });
+
+  const [districts, setDistricts] = useState([]); 
+  const navigate = useNavigate();
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData({ ...formData, [name]: value });
+    if (name === "state") {
+      setDistricts(indiaData[value] || []);
+      setFormData(prev => ({ ...prev, state: value, district: '' }));
+    }
+  };
+
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await axios.post('http://localhost:5000/api/register', formData);
+      alert(res.data.message);
+      navigate('/login'); 
+    } catch (err) {
+      alert("Error: " + (err.response?.data?.error || "Registration failed"));
+    }
+  };
+
+  return (
+    <div className="register-main-wrapper">
+      <div className="container d-flex justify-content-center align-items-center min-vh-100">
+        <div className="card register-solid-card shadow-lg p-4 border-0">
+          <div className="text-center mb-3">
+            <h2 className="text-danger fw-bold mb-0">Vivah Network</h2>
+            <p className="text-muted small">Quick 1-minute Registration</p>
+          </div>
+          
+          <form onSubmit={handleRegister}>
+            <div className="row g-2">
+              <div className="col-md-12 mb-2 text-start">
+                <label className="form-label fw-bold small">Full Name</label>
+                <input name="fullName" placeholder="Enter Full Name" className="form-control" onChange={handleChange} required />
+              </div>
+              <div className="col-md-6 mb-2 text-start">
+                <label className="form-label fw-bold small">Email ID</label>
+                <input name="email" type="email" placeholder="email@example.com" className="form-control" onChange={handleChange} required />
+              </div>
+              <div className="col-md-6 mb-2 text-start">
+                <label className="form-label fw-bold small">Mobile Number</label>
+                <input name="mobile" placeholder="Contact Number" className="form-control" onChange={handleChange} required />
+              </div>
+              <div className="col-md-12 mb-2 text-start">
+                <label className="form-label fw-bold small">Gender</label>
+                <select name="gender" className="form-select" onChange={handleChange} required>
+                  <option value="">-- Select Gender --</option>
+                  <option value="Male">👦 Boy (Larka)</option>
+                  <option value="Female">👧 Girl (Larki)</option>
+                </select>
+              </div>
+              <div className="col-md-6 mb-2 text-start">
+                <label className="form-label fw-bold small">State</label>
+                <select name="state" className="form-select" onChange={handleChange} required>
+                  <option value="">-- Select State --</option>
+                  {Object.keys(indiaData).map(state => <option key={state} value={state}>{state}</option>)}
+                </select>
+              </div>
+              <div className="col-md-6 mb-2 text-start">
+                <label className="form-label fw-bold small">District</label>
+                <select name="district" className="form-select" onChange={handleChange} disabled={!formData.state} required>
+                  <option value="">-- Select District --</option>
+                  {districts.map(dist => <option key={dist} value={dist}>{dist}</option>)}
+                </select>
+              </div>
+              <div className="col-md-12 mb-3 text-start">
+                <label className="form-label fw-bold small">Set Password</label>
+                <input name="password" type="password" placeholder="Create a password" className="form-control" onChange={handleChange} required />
+              </div>
+              <button type="submit" className="btn btn-danger w-100 rounded-pill fw-bold py-2 shadow">
+                Register & Continue
+              </button>
+            </div>
+          </form>
+          <p className="text-center mt-3 mb-0 small">
+            Already a member? <Link to="/login" className="text-danger fw-bold text-decoration-none">Login Here</Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default Register;
+
+Regiester.css
+
+.register-main-wrapper {
+    /* 💥 Wahi purana background bina kisi blur ke */
+    background: url('https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=2070') no-repeat center center fixed;
+    background-size: cover;
+    width: 100%;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0;
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+.register-solid-card {
+    background-color: #ffffff !important; /* Pure White, No Blur */
+    border-radius: 20px !important;
+    max-width: 550px;
+    width: 100%;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4) !important;
+    z-index: 10;
+}
+Login.js
+
+import React, { useState } from 'react';
+import axios from 'axios';
+import { Link } from 'react-router-dom'; // 🔥 'Link' ka hona zaroori hai
+import './Login.css'; 
+
+function Login() {
+  const [credentials, setCredentials] = useState({ email: '', password: '' });
+
+  const handleChange = (e) => {
+    setCredentials({ ...credentials, [e.target.name]: e.target.value });
+  };
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await axios.post('http://localhost:5000/api/login', credentials);
+      if (res.status === 200) {
+        localStorage.setItem("user", JSON.stringify(res.data.user));
+        alert("Login Successful! ❤️");
+        window.location.href = '/dashboard'; 
+      }
+    } catch (err) {
+      alert("Error: " + (err.response?.data?.error || "Login Failed"));
+    }
+  };
+
+  return (
+    <div className="login-main-wrapper">
+      <div className="container d-flex justify-content-center align-items-center min-vh-100">
+        <div className="card login-solid-card shadow-lg p-4 border-0">
+          <div className="text-center mb-4">
+            <h2 className="text-danger fw-bold mb-0">Vivah Network</h2>
+            <p className="text-muted small">Welcome Back! ❤️</p>
+          </div>
+          
+          <form onSubmit={handleLogin}>
+            <div className="mb-3 text-start">
+              <label className="small fw-bold text-muted">Email Address</label>
+              <input name="email" type="email" placeholder="Enter email" className="form-control" onChange={handleChange} required />
+            </div>
+            
+            <div className="mb-2 text-start">
+              <label className="small fw-bold text-muted">Password</label>
+              <input name="password" type="password" placeholder="••••••••" className="form-control" onChange={handleChange} required />
+            </div>
+
+            {/* 🔥 Forgot Password Link Fix */}
+            <div className="text-end mb-4" style={{ position: 'relative', zIndex: '20' }}>
+              <Link to="/forgot-password" d-inline-block className="forgot-link">
+                Forgot Password?
+              </Link>
+            </div>
+
+            <button type="submit" className="btn btn-danger w-100 rounded-pill fw-bold py-2 shadow">
+              Login to My Account
+            </button>
+          </form>
+          
+          <p className="text-center mt-4 mb-0 small text-muted">
+            Don't have an account? <Link to="/register" className="text-danger fw-bold text-decoration-none">Register Now</Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default Login;
+Login.css
+
+    .login-main-wrapper {
+    background: url('https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=2070') no-repeat center center fixed;
+    background-size: cover;
+    width: 100%;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+.login-solid-card {
+    background-color: #ffffff !important;
+    border-radius: 20px !important;
+    max-width: 400px;
+    width: 100%;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4) !important;
+    position: relative;
+    z-index: 5;
+}
+
+/* 🔥 Forgot link ko clickable banane ke liye */
+.forgot-link {
+    color: #dc3545 !important;
+    font-weight: bold;
+    font-size: 0.85rem;
+    text-decoration: none;
+    cursor: pointer;
+    position: relative;
+    z-index: 10;
+}
+
+.forgot-link:hover {
+    text-decoration: underline !important;
+    color: #a71d2a !important;
+}
+Forgot password.js
+import React from 'react';
+import { Link } from 'react-router-dom';
+
+function ForgotPassword() {
+  return (
+    <div className="login-main-wrapper">
+      <div className="container d-flex justify-content-center align-items-center min-vh-100">
+        <div className="card login-solid-card shadow-lg p-4 border-0">
+          <h2 className="text-center text-danger fw-bold mb-4">Reset Password</h2>
+          <p className="text-muted small text-center">Apna registered email dalein, hum aapko reset link bhejenge.</p>
+          <form>
+            <div className="mb-3">
+              <input type="email" className="form-control" placeholder="Enter your email" required />
+            </div>
+            <button className="btn btn-danger w-100 rounded-pill fw-bold py-2 shadow">Send Reset Link</button>
+          </form>
+          <div className="text-center mt-3">
+            <Link to="/login" className="text-danger small fw-bold text-decoration-none">Back to Login</Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default ForgotPassword;
+
+B). Server (Backend)
+Server.js
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+
+const app = express();
+const PORT = 5000;
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// MongoDB Connection
+mongoose.connect('mongodb://localhost:27017/employeeDB') 
+    .then(() => console.log("Database Connected Successfully"))
+    .catch(err => console.log("DB Connection Error: ", err));
+
+// User Schema
+const userSchema = new mongoose.Schema({
+    fullName: String,
+    email: { type: String, required: true, unique: true },
+    mobile: String,
+    password: String,
+    state: String,
+    district: String,
+    gender: String,
+    occupation: { type: String, default: "" }, // Default empty string taaki frontend crash na ho
+    bio: { type: String, default: "" }        // Default empty string
+});
+
+// User Model (Iska hona zaroori hai routes chalne ke liye)
+const User = mongoose.model('User', userSchema);
+
+// 1. Register Route
+app.post('/api/register', async (req, res) => {
+    try {
+        const newUser = new User(req.body);
+        await newUser.save();
+        res.status(201).json({ message: "Account Created Successfully!" });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+// 2. Login Route
+app.post('/api/login', async (req, res) => {
+    const { email, password } = req.body;
+    try {
+        const user = await User.findOne({ email });
+        if (user && user.password === password) {
+            res.json({ message: "Login Successful!", user });
+        } else {
+            res.status(400).json({ error: "Invalid Email or Password" });
+        }
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// 3. Profile Update Route (Naya Add Kiya Gaya)
+app.put('/api/update-profile', async (req, res) => {
+    const { email, occupation, bio } = req.body;
+    try {
+        const updatedUser = await User.findOneAndUpdate(
+            { email: email }, 
+            { occupation, bio }, 
+            { new: true } // updated data wapas bhejne ke liye
+        );
+        if (!updatedUser) {
+            return res.status(404).json({ error: "User not found" });
+        }
+        res.json({ message: "Profile Updated Successfully!", user: updatedUser });
+    } catch (err) {
+        res.status(500).json({ error: "Update failed: " + err.message });
+    }
+});
+
+// 4. Sabhi users ko fetch karne ka route
+app.get('/api/users', async (req, res) => {
+    try {
+        const users = await User.find({}, '-password'); 
+        res.json(users);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+});
